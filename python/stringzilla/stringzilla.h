@@ -175,6 +175,20 @@ typedef struct {
     sz_string_view_t memory;
 } String;
 
+/** Minimum byte span before releasing the GIL around pure-C scans. */
+enum { sz_py_gil_release_threshold_k = 4096 };
+
+/** True when @p object backs an immutable byte span safe to read without the GIL. */
+static inline int sz_py_buffer_is_immutable_(PyObject *object) {
+    while (PyObject_TypeCheck(object, &StringType)) {
+        PyObject *parent = ((String *)object)->parent;
+        if (!parent) return 1;
+        object = parent;
+    }
+    return PyBytes_Check(object) || PyUnicode_Check(object) || PyObject_TypeCheck(object, &FileType) ||
+           (PyMemoryView_Check(object) && PyMemoryView_GET_BUFFER(object)->readonly);
+}
+
 /** The shape of every tiling segmenter's dispatch point, like @c sz_utf8_wordbreaks_best. */
 typedef sz_status_t (*sz_py_segmenter_t)(sz_cptr_t text, sz_size_t length, sz_size_t *lengths, sz_size_t capacity,
                                          sz_size_t *count, sz_capability_t capabilities, sz_stream_t stream);
